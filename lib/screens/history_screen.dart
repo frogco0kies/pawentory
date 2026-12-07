@@ -255,6 +255,40 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     ),
                   ),
+
+                // Add the PDF Export Button right below it
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: 180,
+                    height: 42,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final logsToExport = _filteredLogs; // <-- Replace with your actual filtered logs list in _HistoryScreenState
+
+                        await PdfReportService.generateAndExportReport(
+                          shelterName: 'Pawentory Shelter',
+                          timeframeLabel: _selectedFilterLabel, // <-- Replace with your actual filter variable (e.g., 'Month', 'Year', 'All Time')
+                          logs: _mapLogsForPdf(logsToExport),
+                          generatedBy: 'Staff', // <-- Replace with your user/volunteer name variable if available
+                        );
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF483D8B),
+                        side: const BorderSide(color: Color(0xFF483D8B), width: 1.4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                      ),
+                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                      label: const Text(
+                        'PDF Report',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -378,4 +412,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
     );
   }
+
 }
+

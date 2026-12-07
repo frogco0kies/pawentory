@@ -467,3 +467,62 @@ class FirebaseService {
     });
   }
 }
+
+Future<String> registerShelterAndAdmin({
+  required String shelterName,
+  required String adminName,
+  required String email,
+  required String uid,
+}) async {
+  final shelterRef = FirebaseFirestore.instance.collection('shelters').doc();
+  final shelterId = shelterRef.id;
+
+  await shelterRef.set({
+    'id': shelterId,
+    'name': shelterName.trim(),
+    'createdByUid': uid,
+    'createdAt': FieldValue.serverTimestamp(),
+  });
+
+  await FirebaseFirestore.instance.collection('users').doc(uid).set({
+    'uid': uid,
+    'name': adminName.trim(),
+    'email': email.trim(),
+    'role': 'admin', // Shelter creator/admin can add staff
+    'isCreator': true,
+    'shelterId': shelterId,
+    'createdAt': FieldValue.serverTimestamp(),
+  });
+
+  return shelterId;
+}
+
+Future<void> addStaffToShelter({
+  required String shelterId,
+  required String staffName,
+  required String staffEmail,
+}) async {
+  final normalizedEmail = staffEmail.trim().toLowerCase();
+
+  // Optional: prevent duplicate staff email in the same shelter
+  final existing = await FirebaseFirestore.instance
+      .collection('users')
+      .where('shelterId', isEqualTo: shelterId)
+      .where('email', isEqualTo: normalizedEmail)
+      .limit(1)
+      .get();
+
+  if (existing.docs.isNotEmpty) {
+    throw Exception('This staff email is already assigned to your shelter.');
+  }
+
+  await FirebaseFirestore.instance.collection('users').add({
+    'name': staffName.trim(),
+    'email': normalizedEmail,
+    'role': 'staff',
+    'isCreator': false,
+    'shelterId': shelterId,
+    'status': 'invited', // Becomes 'active' once linked to Auth UID
+    'createdAt': FieldValue.serverTimestamp(),
+  });
+}
