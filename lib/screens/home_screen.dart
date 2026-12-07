@@ -1,0 +1,382 @@
+import 'package:flutter/material.dart';
+import '../services/inventory_service.dart';
+import 'spaces_screen.dart';
+import 'history_screen.dart';
+import 'scanner_screen.dart';
+import 'notifications_screen.dart';
+import 'login_screen.dart';
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: InventoryService(),
+      builder: (context, _) {
+        final service = InventoryService();
+        final currentUser = service.currentUser;
+        final isDark = service.isDarkMode;
+        final notifCount = service.notifications.length;
+
+        final bg = isDark ? const Color(0xFF171717) : Colors.white;
+        final cardBg = isDark ? const Color(0xFF242424) : Colors.white;
+        final textColor = isDark ? Colors.white : Colors.black87;
+
+        return Scaffold(
+          backgroundColor: bg,
+          appBar: AppBar(
+            backgroundColor: bg,
+            elevation: 0,
+            automaticallyImplyLeading: false,
+            title: Padding(
+              padding: const EdgeInsets.only(left: 4.0),
+              child: Image.asset(
+                'assets/pawentory_typography_logo.png',
+                height: 32,
+                fit: BoxFit.contain,
+              ),
+            ),
+            actions: [
+              // Notification Bell Icon with Badge
+              IconButton(
+                icon: Badge(
+                  isLabelVisible: notifCount > 0,
+                  label: Text('$notifCount'),
+                  child: Icon(Icons.notifications_outlined, color: isDark ? Colors.white : const Color(0xFF483D8B)),
+                ),
+                tooltip: service.tr('notifications'),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const NotificationsScreen()),
+                  );
+                },
+              ),
+              const SizedBox(width: 8),
+
+              // Active User Profile Chip in AppBar
+              GestureDetector(
+                onTap: () => _showSettingsDialog(context),
+                child: Container(
+                  margin: const EdgeInsets.only(right: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF483D8B).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        currentUser.role == UserRole.staff ? Icons.badge : Icons.volunteer_activism,
+                        size: 18,
+                        color: const Color(0xFF483D8B),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${currentUser.shelterName} • ${currentUser.name} (${currentUser.roleLabel})',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF483D8B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          body: Center(
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 480),
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const SizedBox(height: 10),
+                  Text(
+                    service.tr('main_menu'),
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                      color: textColor,
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+
+                  // Actions Grid Menu
+                  Expanded(
+                    child: GridView.count(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 20,
+                      mainAxisSpacing: 20,
+                      children: [
+                        _buildActionCard(
+                          context,
+                          icon: Icons.qr_code_scanner,
+                          label: service.tr('scan_item'),
+                          cardBg: cardBg,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const ScannerScreen()),
+                            );
+                          },
+                        ),
+                        _buildActionCard(
+                          context,
+                          icon: Icons.backpack_outlined,
+                          label: service.tr('spaces'),
+                          cardBg: cardBg,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const SpacesScreen()),
+                            );
+                          },
+                        ),
+                        _buildActionCard(
+                          context,
+                          icon: Icons.history,
+                          label: service.tr('history'),
+                          cardBg: cardBg,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const HistoryScreen()),
+                            );
+                          },
+                        ),
+                        _buildActionCard(
+                          context,
+                          icon: Icons.settings_outlined,
+                          label: service.tr('settings'),
+                          cardBg: cardBg,
+                          onTap: () {
+                            _showSettingsDialog(context);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildActionCard(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required Color cardBg,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(0xFF483D8B).withValues(alpha: 0.3)),
+          borderRadius: BorderRadius.circular(16),
+          color: cardBg,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 48, color: const Color(0xFF483D8B)),
+            const SizedBox(height: 12),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF483D8B),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSettingsDialog(BuildContext context) {
+    final service = InventoryService();
+    final isStaff = service.currentUser.role == UserRole.staff;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final volunteers = service.registeredVolunteers;
+          final isDark = service.isDarkMode;
+
+          return AlertDialog(
+            backgroundColor: isDark ? const Color(0xFF242424) : Colors.white,
+            title: Text(
+              isStaff ? 'Settings & Admin Controls' : service.tr('settings'),
+              style: TextStyle(color: isDark ? Colors.white : Colors.black87),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Dark Mode Switch (#171717)
+                  SwitchListTile(
+                    title: Text(service.tr('dark_mode'), style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87)),
+                    value: isDark,
+                    onChanged: (val) {
+                      service.toggleDarkMode();
+                      setDialogState(() {});
+                    },
+                    secondary: const Icon(Icons.dark_mode_outlined, color: Color(0xFF483D8B)),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  const Divider(height: 16),
+
+                  // Language Dropdown Selector (English, Bahasa Melayu, 简体中文, தமிழ்)
+                  Text(service.tr('language'), style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87)),
+                  const SizedBox(height: 6),
+                  DropdownButton<String>(
+                    value: service.selectedLanguage,
+                    isExpanded: true,
+                    dropdownColor: isDark ? const Color(0xFF242424) : Colors.white,
+                    style: TextStyle(color: isDark ? Colors.white : Colors.black87),
+                    items: const [
+                      DropdownMenuItem(value: 'English', child: Text('English')),
+                      DropdownMenuItem(value: 'Bahasa Melayu', child: Text('Bahasa Melayu')),
+                      DropdownMenuItem(value: '简体中文', child: Text('简体中文')),
+                      DropdownMenuItem(value: 'தமிழ்', child: Text('தமிழ்')),
+                    ],
+                    onChanged: (lang) {
+                      if (lang != null) {
+                        service.setLanguage(lang);
+                        setDialogState(() {});
+                      }
+                    },
+                  ),
+                  const Divider(height: 24),
+
+                  // Staff-only Volunteer Roster Management
+                  if (isStaff) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(service.tr('volunteer_roster'), style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF483D8B))),
+                        IconButton(
+                          icon: const Icon(Icons.person_add, color: Color(0xFF483D8B), size: 20),
+                          tooltip: 'Add Volunteer to Roster',
+                          onPressed: () {
+                            _showAddVolunteerDialog(context, service, setDialogState);
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Column(
+                      children: volunteers.map((vol) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.volunteer_activism, size: 18, color: Color(0xFF483D8B)),
+                        title: Text(vol, style: TextStyle(fontSize: 14, color: isDark ? Colors.white : Colors.black87)),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                          onPressed: () {
+                            service.removeVolunteer(vol);
+                            setDialogState(() {});
+                          },
+                        ),
+                      )).toList(),
+                    ),
+                    const Divider(height: 24),
+                    Text(service.tr('account'), style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87)),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(service.tr('change_email')),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(service.tr('change_password')),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(service.tr('delete_account'), style: const TextStyle(color: Colors.red)),
+                    ),
+                    const Divider(height: 24),
+                  ],
+
+                  // Log Out option
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(builder: (context) => const LoginScreen()),
+                        );
+                      },
+                      icon: const Icon(Icons.logout, color: Colors.white, size: 18),
+                      label: Text(service.tr('log_out'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red[700],
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(service.tr('close')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showAddVolunteerDialog(BuildContext context, InventoryService service, StateSetter parentSetState) {
+    final controller = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(service.tr('volunteer_roster')),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: 'Volunteer Name (e.g. Emily)',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(service.tr('cancel')),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (controller.text.trim().isNotEmpty) {
+                service.addVolunteer(controller.text.trim());
+                parentSetState(() {});
+                Navigator.pop(context);
+              }
+            },
+            child: Text(service.tr('add')),
+          ),
+        ],
+      ),
+    );
+  }
+}

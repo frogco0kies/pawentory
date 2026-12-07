@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "271565048702",
+    "project_id": "pawentory",
+    "storage_bucket": "pawentory.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:271565048702:android:3eec3ac6b0d9f53cb3012f",
+        "android_client_info": {
+          "package_name": "com.example.pawentory"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAohgd-gLaLY-MGUL61xayDNaZ1MOsES9I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
