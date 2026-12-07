@@ -5,6 +5,7 @@ import 'history_screen.dart';
 import 'scanner_screen.dart';
 import 'notifications_screen.dart';
 import 'login_screen.dart';
+import '../services/firebase_service.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -379,4 +380,54 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
+}
+Future<void> showAddStaffDialog(
+    BuildContext context, {
+      required String shelterId,
+    }) async {
+  final nameController = TextEditingController();
+  final emailController = TextEditingController();
+
+  await showDialog(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Add Shelter Staff'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: nameController,
+            decoration: const InputDecoration(labelText: 'Staff Name'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: emailController,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'Staff Email'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () async {
+            final name = nameController.text.trim();
+            final email = emailController.text.trim();
+            if (name.isEmpty || email.isEmpty) return;
+
+            await FirebaseService().addShelterStaff(
+              shelterId: shelterId,
+              staffName: name,
+              staffEmail: email,
+            );
+            if (dialogContext.mounted) Navigator.pop(dialogContext);
+          },
+          child: const Text('Add'),
+        ),
+      ],
+    ),
+  );
 }

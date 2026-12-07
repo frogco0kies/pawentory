@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/inventory_service.dart';
+import '../services/pdf_report_service.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -237,53 +238,33 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     width: 180,
                     height: 44,
                     child: ElevatedButton.icon(
-                      onPressed: () => _showSummariseDialog(context, service),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF483D8B),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                      ),
+                      onPressed: () async {
+                        final pdfItems = logs.map((log) {
+                          final isGained = log.action == ActionType.gained;
+                          return PdfReportItem(
+                            date: log.timestamp,
+                            itemName: log.itemName,
+                            spaceName: log.spaceName,
+                            action: isGained ? 'gained' : 'consumed',
+                            quantity: log.quantity.abs(),
+                            priceRM: 0.0, // Change to log.priceRM if your HistoryLog class has priceRM
+                            loggedBy: log.userName,
+                          );
+                        }).toList();
+
+                        await PdfReportService.generateReport(
+                          shelterName: 'Pawentory Shelter',
+                          timeframe: _filterType, // Change to your Month / Year / All Time variable if you have one
+                          items: pdfItems,
+                          generatedBy: 'Staff',
+                        );
+                      },
                       icon: const Icon(Icons.analytics_outlined, color: Colors.white, size: 18),
                       label: Text(
                         service.tr('summarise'),
                         style: const TextStyle(
                           fontSize: 15,
                           color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                // Add the PDF Export Button right below it
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: 180,
-                    height: 42,
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final logsToExport = _filteredLogs; // <-- Replace with your actual filtered logs list in _HistoryScreenState
-
-                        await PdfReportService.generateAndExportReport(
-                          shelterName: 'Pawentory Shelter',
-                          timeframeLabel: _selectedFilterLabel, // <-- Replace with your actual filter variable (e.g., 'Month', 'Year', 'All Time')
-                          logs: _mapLogsForPdf(logsToExport),
-                          generatedBy: 'Staff', // <-- Replace with your user/volunteer name variable if available
-                        );
-                      },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF483D8B),
-                        side: const BorderSide(color: Color(0xFF483D8B), width: 1.4),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                      ),
-                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                      label: const Text(
-                        'PDF Report',
-                        style: TextStyle(
-                          fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

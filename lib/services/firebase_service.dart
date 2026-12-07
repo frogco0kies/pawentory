@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
@@ -15,6 +16,14 @@ class FirebaseService {
     return _db!;
   }
 
+  String _resolveShelterId(Map<String, dynamic> data, {String fallback = 'default_shelter'}) {
+    final snake = data['shelter_id']?.toString().trim();
+    if (snake != null && snake.isNotEmpty) return snake;
+    final camel = data['shelterId']?.toString().trim();
+    if (camel != null && camel.isNotEmpty) return camel;
+    return fallback;
+  }
+
   // Real-time Stream Listeners (Filtered by Shelter ID if provided)
   Stream<List<String>> getVolunteersStream(String? shelterId) {
     Query query = db.collection('volunteers');
@@ -22,7 +31,10 @@ class FirebaseService {
       query = query.where('shelter_id', isEqualTo: shelterId);
     }
     return query.snapshots().map((snapshot) {
-      return snapshot.docs.map((doc) => (doc.data() as Map<String, dynamic>)['name'] as String).toList();
+      return snapshot.docs
+          .map((doc) => ((doc.data() as Map<String, dynamic>)['name'] ?? '').toString())
+          .where((name) => name.isNotEmpty)
+          .toList();
     });
   }
 
@@ -32,7 +44,10 @@ class FirebaseService {
       query = query.where('shelter_id', isEqualTo: shelterId);
     }
     return query.snapshots().map((snapshot) {
-      return snapshot.docs.map((doc) => (doc.data() as Map<String, dynamic>)['name'] as String).toList();
+      return snapshot.docs
+          .map((doc) => ((doc.data() as Map<String, dynamic>)['name'] ?? '').toString())
+          .where((name) => name.isNotEmpty)
+          .toList();
     });
   }
 
@@ -71,6 +86,7 @@ class FirebaseService {
       return snapshot.docs.map((doc) {
         final data = doc.data() as Map<String, dynamic>;
         final ts = (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now();
+        final rawRole = (data['user_role'] ?? data['userRole'] ?? '').toString().toLowerCase();
 
         return HistoryLog(
           id: doc.id,
@@ -80,7 +96,7 @@ class FirebaseService {
           itemName: data['itemName'] ?? '',
           quantity: (data['quantity'] as num?)?.toInt() ?? 1,
           userName: data['user_name'] ?? data['userName'] ?? 'User',
-          userRole: (data['user_role'] == 'staff' || data['userRole'] == 'staff') ? UserRole.staff : UserRole.volunteer,
+          userRole: rawRole == 'staff' ? UserRole.staff : UserRole.volunteer,
           spaceName: data['space_name'] ?? data['spaceName'] ?? '',
         );
       }).toList();
@@ -88,11 +104,10 @@ class FirebaseService {
   }
 
   // Open Pet Food Facts & Open Food Facts API Barcode Product Lookup
-  Future<Map<String, String>?> fetchProductFromOpenFoodFacts(String barcode) async {
+  Future<Map<String, dynamic>?> fetchProductFromOpenFoodFacts(String barcode) async {
     final cleanCode = barcode.trim();
     if (cleanCode.isEmpty) return null;
 
-    // 1. Built-in Pet Supply Barcode Catalog with Web Image URLs
     final testCatalog = {
       '9555123456789': {
         'name': 'Royal Canin Adult Cat Food 2kg',
@@ -120,7 +135,6 @@ class FirebaseService {
       return testCatalog[cleanCode];
     }
 
-    // 2. Try Open Pet Food Facts API (dedicated for pet products)
     try {
       final petUrl = Uri.parse('https://world.openpetfoodfacts.org/api/v2/product/$cleanCode.json');
       final petResponse = await http.get(petUrl).timeout(const Duration(seconds: 3));
@@ -141,7 +155,6 @@ class FirebaseService {
       }
     } catch (_) {}
 
-    // 3. Try Open Food Facts API (for food/beverage/supplies)
     try {
       final url = Uri.parse('https://world.openfoodfacts.org/api/v2/product/$cleanCode.json');
       final response = await http.get(url).timeout(const Duration(seconds: 3));
@@ -193,7 +206,7 @@ class FirebaseService {
           name: data['name'] ?? '',
           barcode: data['barcode'] ?? '',
           category: data['category'] ?? '',
-          spaceName: data['spaceName'] ?? '',
+          spaceName: data['space_name'] ?? data['spaceName'] ?? '',
           quantity: (data['quantity'] as num?)?.toInt() ?? 0,
           unit: data['unit'] ?? 'units',
           priceRM: (data['priceRM'] as num?)?.toDouble() ?? 0.0,
@@ -222,7 +235,6 @@ class FirebaseService {
           .where('role', isEqualTo: role == UserRole.staff ? 'staff' : 'volunteer')
           .get();
 
-      // Auto-seed initial accounts if Firestore 'users' collection is currently empty
       if (snapshot.docs.isEmpty) {
         await ensureInitialSeedData();
         snapshot = await db
@@ -236,8 +248,8 @@ class FirebaseService {
         final name = (data['name'] as String?)?.trim() ?? '';
         final email = (data['email'] as String?)?.trim() ?? '';
         final pwd = (data['password'] as String?) ?? '';
-        final sName = (data['shelterName'] as String?) ?? 'Pawentory Shelter';
-        final sId = (data['shelterId'] as String?) ?? 'default_shelter';
+        final sName = (data['shelter_name'] ?? data['shelterName'] ?? 'Pawentory Shelter').toString();
+        final sId = _resolveShelterId(data);
 
         if (role == UserRole.staff) {
           if ((email.toLowerCase() == cleanInput || name.toLowerCase() == cleanInput) &&
@@ -266,7 +278,6 @@ class FirebaseService {
       }
     } catch (_) {}
 
-    // Guaranteed Admin and Volunteer credentials fallback (for Chrome Web & Initial Setup)
     if (role == UserRole.staff &&
         (cleanInput == 'staff admin' || cleanInput == 'admin@pawentory.com' || cleanInput == 'staff') &&
         (password == '123' || password == 'admin123')) {
@@ -313,7 +324,6 @@ class FirebaseService {
           shelterName: 'Pawentory Central Shelter',
         );
       }
-      // Spaces & Items left empty by default so new accounts start fresh
     } catch (_) {}
   }
 
@@ -332,17 +342,16 @@ class FirebaseService {
         : 'Pawentory Shelter';
     final sId = sName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_');
 
-    // 1. Create/Update Shelter document in 'shelters' collection
     await db.collection('shelters').doc(sId).set({
+      'id': sId,
       'name': sName,
       'createdAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
 
-    // 2. Create User document in 'users' collection
     await db.collection('users').add({
       'name': cleanedName,
       'role': role == UserRole.staff ? 'staff' : 'volunteer',
-      'email': email?.trim(),
+      'email': email?.trim().toLowerCase(),
       'password': password,
       'shelter_id': sId,
       'shelter_name': sName,
@@ -352,6 +361,67 @@ class FirebaseService {
     if (role == UserRole.volunteer) {
       await addVolunteer(cleanedName, shelterId: sId);
     }
+  }
+
+  // Shelter Admin & Staff Management under a Shelter
+  Future<String> createShelterWithAdmin({
+    required String shelterName,
+    required String adminName,
+    required String adminEmail,
+    required String uid,
+  }) async {
+    final shelterDoc = db.collection('shelters').doc();
+    final shelterId = shelterDoc.id;
+    final cleanShelterName = shelterName.trim();
+
+    await shelterDoc.set({
+      'id': shelterId,
+      'name': cleanShelterName,
+      'createdByUid': uid,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    await db.collection('users').doc(uid).set({
+      'uid': uid,
+      'name': adminName.trim(),
+      'email': adminEmail.trim().toLowerCase(),
+      'role': 'admin',
+      'isCreator': true,
+      'shelter_id': shelterId,
+      'shelter_name': cleanShelterName,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    return shelterId;
+  }
+
+  Future<void> addShelterStaff({
+    required String shelterId,
+    required String staffName,
+    required String staffEmail,
+  }) async {
+    final cleanEmail = staffEmail.trim().toLowerCase();
+
+    final existing = await db
+        .collection('users')
+        .where('shelter_id', isEqualTo: shelterId)
+        .where('email', isEqualTo: cleanEmail)
+        .limit(1)
+        .get();
+
+    if (existing.docs.isNotEmpty) {
+      throw Exception('This email is already added to your shelter.');
+    }
+
+    await db.collection('users').add({
+      'name': staffName.trim(),
+      'email': cleanEmail,
+      'role': 'staff',
+      'isCreator': false,
+      'shelter_id': shelterId,
+      'status': 'invited',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
   }
 
   // Write Operations
@@ -466,63 +536,4 @@ class FirebaseService {
       'timestamp': FieldValue.serverTimestamp(),
     });
   }
-}
-
-Future<String> registerShelterAndAdmin({
-  required String shelterName,
-  required String adminName,
-  required String email,
-  required String uid,
-}) async {
-  final shelterRef = FirebaseFirestore.instance.collection('shelters').doc();
-  final shelterId = shelterRef.id;
-
-  await shelterRef.set({
-    'id': shelterId,
-    'name': shelterName.trim(),
-    'createdByUid': uid,
-    'createdAt': FieldValue.serverTimestamp(),
-  });
-
-  await FirebaseFirestore.instance.collection('users').doc(uid).set({
-    'uid': uid,
-    'name': adminName.trim(),
-    'email': email.trim(),
-    'role': 'admin', // Shelter creator/admin can add staff
-    'isCreator': true,
-    'shelterId': shelterId,
-    'createdAt': FieldValue.serverTimestamp(),
-  });
-
-  return shelterId;
-}
-
-Future<void> addStaffToShelter({
-  required String shelterId,
-  required String staffName,
-  required String staffEmail,
-}) async {
-  final normalizedEmail = staffEmail.trim().toLowerCase();
-
-  // Optional: prevent duplicate staff email in the same shelter
-  final existing = await FirebaseFirestore.instance
-      .collection('users')
-      .where('shelterId', isEqualTo: shelterId)
-      .where('email', isEqualTo: normalizedEmail)
-      .limit(1)
-      .get();
-
-  if (existing.docs.isNotEmpty) {
-    throw Exception('This staff email is already assigned to your shelter.');
-  }
-
-  await FirebaseFirestore.instance.collection('users').add({
-    'name': staffName.trim(),
-    'email': normalizedEmail,
-    'role': 'staff',
-    'isCreator': false,
-    'shelterId': shelterId,
-    'status': 'invited', // Becomes 'active' once linked to Auth UID
-    'createdAt': FieldValue.serverTimestamp(),
-  });
 }
