@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import '../services/inventory_service.dart';
+import '../services/firebase_service.dart';
 import 'spaces_screen.dart';
 import 'history_screen.dart';
 import 'scanner_screen.dart';
 import 'notifications_screen.dart';
 import 'login_screen.dart';
-import '../services/firebase_service.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
+
+  bool _isShelterAdmin(dynamic currentUser) {
+    return currentUser.isAdmin == true;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,12 +43,14 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             actions: [
-              // Notification Bell Icon with Badge
               IconButton(
                 icon: Badge(
                   isLabelVisible: notifCount > 0,
                   label: Text('$notifCount'),
-                  child: Icon(Icons.notifications_outlined, color: isDark ? Colors.white : const Color(0xFF483D8B)),
+                  child: Icon(
+                    Icons.notifications_outlined,
+                    color: isDark ? Colors.white : const Color(0xFF483D8B),
+                  ),
                 ),
                 tooltip: service.tr('notifications'),
                 onPressed: () {
@@ -55,8 +61,6 @@ class HomeScreen extends StatelessWidget {
                 },
               ),
               const SizedBox(width: 8),
-
-              // Active User Profile Chip in AppBar
               GestureDetector(
                 onTap: () => _showSettingsDialog(context),
                 child: Container(
@@ -69,7 +73,9 @@ class HomeScreen extends StatelessWidget {
                   child: Row(
                     children: [
                       Icon(
-                        currentUser.role == UserRole.staff ? Icons.badge : Icons.volunteer_activism,
+                        currentUser.role == UserRole.staff
+                            ? Icons.badge
+                            : Icons.volunteer_activism,
                         size: 18,
                         color: const Color(0xFF483D8B),
                       ),
@@ -105,8 +111,6 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 30),
-
-                  // Actions Grid Menu
                   Expanded(
                     child: GridView.count(
                       crossAxisCount: 2,
@@ -171,12 +175,12 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildActionCard(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required Color cardBg,
-    required VoidCallback onTap,
-  }) {
+      BuildContext context, {
+        required IconData icon,
+        required String label,
+        required Color cardBg,
+        required VoidCallback onTap,
+      }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
@@ -207,7 +211,9 @@ class HomeScreen extends StatelessWidget {
 
   void _showSettingsDialog(BuildContext context) {
     final service = InventoryService();
-    final isStaff = service.currentUser.role == UserRole.staff;
+    final currentUser = service.currentUser;
+    final isStaff = currentUser.role == UserRole.staff;
+    final isAdmin = _isShelterAdmin(currentUser);
 
     showDialog(
       context: context,
@@ -227,9 +233,14 @@ class HomeScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Dark Mode Switch (#171717)
                   SwitchListTile(
-                    title: Text(service.tr('dark_mode'), style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87)),
+                    title: Text(
+                      service.tr('dark_mode'),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                    ),
                     value: isDark,
                     onChanged: (val) {
                       service.toggleDarkMode();
@@ -240,8 +251,13 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const Divider(height: 16),
 
-                  // Language Dropdown Selector (English, Bahasa Melayu, 简体中文, தமிழ்)
-                  Text(service.tr('language'), style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87)),
+                  Text(
+                    service.tr('language'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   DropdownButton<String>(
                     value: service.selectedLanguage,
@@ -263,12 +279,17 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const Divider(height: 24),
 
-                  // Staff-only Volunteer Roster Management
                   if (isStaff) ...[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(service.tr('volunteer_roster'), style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF483D8B))),
+                        Text(
+                          service.tr('volunteer_roster'),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF483D8B),
+                          ),
+                        ),
                         IconButton(
                           icon: const Icon(Icons.person_add, color: Color(0xFF483D8B), size: 20),
                           tooltip: 'Add Volunteer to Roster',
@@ -280,39 +301,78 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Column(
-                      children: volunteers.map((vol) => ListTile(
+                      children: volunteers
+                          .map(
+                            (vol) => ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(
+                            Icons.volunteer_activism,
+                            size: 18,
+                            color: Color(0xFF483D8B),
+                          ),
+                          title: Text(
+                            vol,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: isDark ? Colors.white : Colors.black87,
+                            ),
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                            onPressed: () {
+                              service.removeVolunteer(vol);
+                              setDialogState(() {});
+                            },
+                          ),
+                        ),
+                      )
+                          .toList(),
+                    ),
+
+                    if (isAdmin) ...[
+                      const Divider(height: 24),
+                      const Text(
+                        'Shelter Staff Management',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF483D8B),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.volunteer_activism, size: 18, color: Color(0xFF483D8B)),
-                        title: Text(vol, style: TextStyle(fontSize: 14, color: isDark ? Colors.white : Colors.black87)),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                          onPressed: () {
-                            service.removeVolunteer(vol);
-                            setDialogState(() {});
-                          },
+                        leading: const Icon(
+                          Icons.person_add_alt_1,
+                          size: 20,
+                          color: Color(0xFF483D8B),
                         ),
-                      )).toList(),
-                    ),
-                    const Divider(height: 24),
-                    Text(service.tr('account'), style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87)),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(service.tr('change_email')),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(service.tr('change_password')),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(service.tr('delete_account'), style: const TextStyle(color: Colors.red)),
-                    ),
-                    const Divider(height: 24),
+                        title: Text(
+                          'Add Staff to Shelter',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: isDark ? Colors.white : Colors.black87,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Shelter: ${currentUser.shelterName}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.white70 : Colors.black54,
+                          ),
+                        ),
+                        onTap: () {
+                          showAddStaffDialog(
+                            context,
+                            shelterId: currentUser.shelterId,
+                            shelterName: currentUser.shelterName,
+                          );
+                        },
+                      ),
+                    ],
                   ],
 
-                  // Log Out option
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
@@ -324,7 +384,10 @@ class HomeScreen extends StatelessWidget {
                         );
                       },
                       icon: const Icon(Icons.logout, color: Colors.white, size: 18),
-                      label: Text(service.tr('log_out'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      label: Text(
+                        service.tr('log_out'),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.red[700],
                         shape: RoundedRectangleBorder(
@@ -348,7 +411,11 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  void _showAddVolunteerDialog(BuildContext context, InventoryService service, StateSetter parentSetState) {
+  void _showAddVolunteerDialog(
+      BuildContext context,
+      InventoryService service,
+      StateSetter parentSetState,
+      ) {
     final controller = TextEditingController();
 
     showDialog(
@@ -381,53 +448,106 @@ class HomeScreen extends StatelessWidget {
     );
   }
 }
+
 Future<void> showAddStaffDialog(
     BuildContext context, {
       required String shelterId,
+      required String shelterName,
     }) async {
   final nameController = TextEditingController();
   final emailController = TextEditingController();
+  final passwordController = TextEditingController(text: '123');
+  bool isSaving = false;
 
   await showDialog(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Add Shelter Staff'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: nameController,
-            decoration: const InputDecoration(labelText: 'Staff Name'),
+    barrierDismissible: !isSaving,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setDialogState) => AlertDialog(
+        title: const Text('Add Shelter Staff'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Staff Name'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Staff Email'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: passwordController,
+                decoration: const InputDecoration(labelText: 'Initial Password'),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: emailController,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'Staff Email'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: isSaving ? null : () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: isSaving
+                ? null
+                : () async {
+              final name = nameController.text.trim();
+              final email = emailController.text.trim();
+              final pwd = passwordController.text.trim();
+
+              if (name.isEmpty || email.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Please enter both staff name and email.')),
+                );
+                return;
+              }
+
+              setDialogState(() => isSaving = true);
+              try {
+                await FirebaseService().addShelterStaff(
+                  shelterId: shelterId,
+                  shelterName: shelterName,
+                  staffName: name,
+                  staffEmail: email,
+                  password: pwd,
+                );
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Added $name to $shelterName.')),
+                  );
+                }
+              } catch (e) {
+                setDialogState(() => isSaving = false);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(e.toString().replaceFirst('Exception: ', '')),
+                    ),
+                  );
+                }
+              }
+            },
+            child: isSaving
+                ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+                : const Text('Add'),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Cancel'),
-        ),
-        ElevatedButton(
-          onPressed: () async {
-            final name = nameController.text.trim();
-            final email = emailController.text.trim();
-            if (name.isEmpty || email.isEmpty) return;
-
-            await FirebaseService().addShelterStaff(
-              shelterId: shelterId,
-              staffName: name,
-              staffEmail: email,
-            );
-            if (dialogContext.mounted) Navigator.pop(dialogContext);
-          },
-          child: const Text('Add'),
-        ),
-      ],
     ),
   );
+
+  nameController.dispose();
+  emailController.dispose();
+  passwordController.dispose();
 }

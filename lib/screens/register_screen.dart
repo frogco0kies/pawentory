@@ -74,7 +74,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Please enter staff name.'),
+          content: const Text('Please enter admin name.'),
           backgroundColor: Colors.red[700],
         ),
       );
@@ -115,29 +115,42 @@ class _RegisterScreenState extends State<RegisterScreen> {
         email: email,
         password: password,
         shelterName: shelterName,
+        isAdmin: true,
       );
 
       InventoryService().resetToEmptyShelter();
-      InventoryService().setCurrentUser(name, UserRole.staff, shelterId: sId, shelterName: shelterName);
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Registered "$shelterName" ($name) in Firebase! Workspace ready.'),
-            backgroundColor: Colors.green[700],
+      InventoryService().setCurrentUser(
+        name,
+        UserRole.staff,
+        shelterId: sId,
+        shelterName: shelterName,
+        isAdmin: true,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Shelter "$shelterName" registered successfully! You are the Shelter Admin.',
           ),
-        );
-        Navigator.pop(context);
-      }
+          backgroundColor: Colors.green[700],
+        ),
+      );
+
+      Navigator.pop(context);
     } catch (e) {
-      if (mounted) {
-        InventoryService().resetToEmptyShelter();
-        InventoryService().setCurrentUser(name, UserRole.staff, shelterId: sId, shelterName: shelterName);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Registration saved locally ($e)')),
-        );
-        Navigator.pop(context);
-      }
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Registration failed: ${e.toString().replaceFirst('Exception: ', '')}',
+          ),
+          backgroundColor: Colors.red[700],
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {

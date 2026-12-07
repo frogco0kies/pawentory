@@ -10,6 +10,7 @@ class UserProfile {
   final String? email;
   final String shelterId;
   final String shelterName;
+  final bool isAdmin;
 
   UserProfile({
     required this.id,
@@ -18,10 +19,17 @@ class UserProfile {
     this.email,
     this.shelterId = 'default_shelter',
     this.shelterName = 'Pawentory Shelter',
+    this.isAdmin = false,
   });
 
-  String get roleLabel => role == UserRole.staff ? 'Staff' : 'Volunteer';
+  String get roleLabel => isAdmin
+      ? 'Shelter Admin'
+      : role == UserRole.staff
+      ? 'Staff'
+      : 'Volunteer';
 }
+
+
 
 class InventoryItem {
   final String id;
@@ -473,17 +481,26 @@ class InventoryService extends ChangeNotifier {
 
   UserProfile get currentUser => _currentUser;
 
-  void setCurrentUser(String name, UserRole role, {String? shelterId, String? shelterName}) {
+  void setCurrentUser(
+      String name,
+      UserRole role, {
+        String? shelterId,
+        String? shelterName,
+        bool isAdmin = false,
+      }) {
     _currentUser = UserProfile(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
-      name: name.trim().isEmpty ? (role == UserRole.staff ? 'Staff User' : 'Volunteer') : name.trim(),
+      name: name.trim().isEmpty
+          ? (role == UserRole.staff ? 'Staff User' : 'Volunteer')
+          : name.trim(),
       role: role,
       shelterId: shelterId ?? _currentUser.shelterId,
       shelterName: shelterName ?? _currentUser.shelterName,
+      isAdmin: isAdmin,
     );
+
     notifyListeners();
   }
-
   // Clear/reset state for fresh shelter registration
   void resetToEmptyShelter() {
     _spaces.clear();

@@ -62,7 +62,13 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (authResult != null) {
-        InventoryService().setCurrentUser(authResult.name, authResult.role);
+        InventoryService().setCurrentUser(
+          authResult.name,
+          authResult.role,
+          shelterId: authResult.shelterId,
+          shelterName: authResult.shelterName,
+          isAdmin: authResult.isAdmin,
+        );
         if (mounted) {
           Navigator.pushReplacement(
             context,
@@ -265,7 +271,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               );
                             },
                             child: const Text(
-                              "Register New Shelter (Staff Only)",
+                              "Register New Shelter (Shelter Admin Only)",
                               style: TextStyle(color: Color(0xFF483D8B), fontSize: 13, fontWeight: FontWeight.w500),
                             ),
                           ),
